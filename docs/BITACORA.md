@@ -11,3 +11,4 @@
 | _(completa)_ | Gate fallando a propósito (p. ej. `min_recall: 0.99`) | | | captura roja + corrección |
 | _(completa)_ | Despliegue con Argo CD en kind/minikube | | | captura de sincronización |
 | _(completa)_ | Incidente de drift simulado (`make drift-demo`) | | | `metrics/drift.json`, captura |
+| 2026-11-28 | Segundo despliegue para demostrar rollback | | Cambio de bitácora | git log |
