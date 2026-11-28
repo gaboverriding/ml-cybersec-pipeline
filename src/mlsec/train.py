@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import os
-import subprocess
+import subprocess  # nosec B404
 import sys
 import time
 from datetime import datetime, timezone
@@ -38,8 +38,9 @@ def model_version() -> str:
     sha = os.getenv("GITHUB_SHA")
     if not sha:
         try:
-            sha = subprocess.check_output(["git", "rev-parse", "HEAD"],
-                                          stderr=subprocess.DEVNULL, text=True).strip()  # nosec B603 B607
+            sha = subprocess.check_output(  # nosec B603 B607
+                ["git", "rev-parse", "HEAD"], stderr=subprocess.DEVNULL, text=True
+            ).strip()
         except Exception:  # noqa: BLE001
             sha = "local"
     return f"{sha[:8]}-{datetime.now(timezone.utc):%Y%m%d%H%M}"
