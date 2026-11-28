@@ -3,4 +3,4 @@ kind: Kustomization
 resources: [deployment.yaml, service.yaml, hpa.yaml]
 images:
   - name: ghcr.io/gaboverriding/ml-cybersec-pipeline
-    newTag: latest          # el CI reemplaza este valor en cada despliegue
+    newTag: sha-2b99eaf9
