@@ -1,0 +1,116 @@
+name: CI-CD
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  test:
+    name: Lint, seguridad y pruebas
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check src tests
+      - run: bandit -r src -q                      # SAST
+      - run: pip-audit -r requirements.txt         # dependencias vulnerables
+      - run: pytest --cov=src --cov-report=term-missing --cov-fail-under=70
+
+  train:
+    name: Entrenar y validar modelo (quality gate)
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements-train.txt
+      - run: python -m mlsec.train
+        env: { PYTHONPATH: src }
+      - run: python -m mlsec.gate                  # falla el pipeline si el modelo no cumple
+        env: { PYTHONPATH: src }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: model-artifacts
+          path: |
+            models/model.joblib
+            metrics/metrics.json
+            data/reference.csv
+            mlflow.db
+            mlruns/
+
+  build:
+    name: Construir, escanear y publicar imagen
+    needs: train
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      sha_tag: ${{ steps.meta.outputs.sha_tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: model-artifacts, path: . }
+      - id: meta
+        run: |
+          echo "sha_tag=sha-${GITHUB_SHA::8}" >> "$GITHUB_OUTPUT"
+          echo "image=${REGISTRY}/${IMAGE_NAME,,}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - name: Build local (para escanear)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.sha_tag }}
+      - name: Escaneo de vulnerabilidades (Trivy)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.sha_tag }}
+          severity: CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true
+      - name: Login en GHCR
+        if: github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publicar imagen
+        if: github.ref == 'refs/heads/main'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.sha_tag }}
+
+  gitops-update:
+    name: GitOps - actualizar manifiesto (Argo CD sincroniza)
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Actualizar tag de imagen en kustomization
+        run: |
+          sed -i -E "s|(newTag: ).*|\1${{ needs.build.outputs.sha_tag }}|" deploy/k8s/kustomization.yaml
+      - name: Commit del cambio de despliegue
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add deploy/k8s/kustomization.yaml
+          git diff --cached --quiet || git commit -m "deploy: imagen ${{ needs.build.outputs.sha_tag }} [skip ci]"
+          git push

@@ -1,0 +1,31 @@
+name: Drift monitor
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"        # cada lunes
+  workflow_dispatch:
+    inputs:
+      drift:
+        description: "Magnitud de drift a simular (0 = sin drift)"
+        default: "0.6"
+
+permissions:
+  contents: read
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements-train.txt
+      - name: Generar referencia
+        run: python -m mlsec.train
+        env: { PYTHONPATH: src }
+      - name: Comparar contra trafico actual (simulado en la demo)
+        run: python -m mlsec.drift --simulate "${{ github.event.inputs.drift || '0.6' }}"
+        env: { PYTHONPATH: src }
+        continue-on-error: true      # un alert NO rompe el job: genera el reporte
+      - uses: actions/upload-artifact@v4
+        with: { name: drift-report, path: metrics/drift.json }

@@ -1,0 +1,23 @@
+groups:
+  - name: intrusion-api
+    rules:
+      - alert: HighErrorRate
+        expr: sum(rate(mlsec_requests_total{status!="200"}[5m])) / sum(rate(mlsec_requests_total[5m])) > 0.01
+        for: 5m
+        labels: { severity: page }
+        annotations: { summary: "Error budget en riesgo: >1% de errores en 5 min" }
+      - alert: HighLatencyP95
+        expr: histogram_quantile(0.95, sum(rate(mlsec_predict_latency_seconds_bucket[5m])) by (le)) > 0.05
+        for: 10m
+        labels: { severity: warn }
+        annotations: { summary: "p95 de inferencia > 50 ms (SLO)" }
+      - alert: AttackRatioAnomaly
+        expr: sum(rate(mlsec_predictions_total{label="attack"}[15m])) / sum(rate(mlsec_predictions_total[15m])) > 0.5
+        for: 15m
+        labels: { severity: warn }
+        annotations: { summary: "Proporcion de ataques inusual: posible drift o ataque masivo" }
+      - alert: NoTraffic
+        expr: sum(rate(mlsec_requests_total[10m])) == 0
+        for: 10m
+        labels: { severity: warn }
+        annotations: { summary: "El servicio no recibe trafico" }

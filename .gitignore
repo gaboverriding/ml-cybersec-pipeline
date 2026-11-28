@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+mlruns/
+mlartifacts/
+models/*
+!models/.gitkeep
+data/*
+!data/.gitkeep
+metrics/*
+!metrics/.gitkeep
+!metrics/baseline.json
+mlflow.db

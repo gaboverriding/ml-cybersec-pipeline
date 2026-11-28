@@ -1,0 +1,20 @@
+stages:
+  train:
+    cmd: python -m mlsec.train
+    deps:
+      - src/mlsec
+      - params.yaml
+    params:
+      - data
+      - model
+    outs:
+      - models/model.joblib
+      - data/reference.csv
+    metrics:
+      - metrics/metrics.json:
+          cache: false
+  gate:
+    cmd: python -m mlsec.gate
+    deps:
+      - metrics/metrics.json
+      - params.yaml

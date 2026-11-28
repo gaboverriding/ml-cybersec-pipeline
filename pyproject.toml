@@ -1,0 +1,20 @@
+[project]
+name = "ml-cybersec-pipeline"
+version = "0.1.0"
+description = "Pipeline MLOps/GitOps para deteccion de intrusiones"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "S"]
+ignore = ["S101", "S603", "S607", "E501"]   # assert en tests; subprocess git controlado
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]

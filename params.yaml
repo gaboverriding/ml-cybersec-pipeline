@@ -1,0 +1,27 @@
+data:
+  n_samples: 20000
+  attack_ratio: 0.2
+  seed: 42
+  test_size: 0.25
+model:
+  type: hist_gb            # hist_gb | random_forest
+  max_iter: 200
+  n_estimators: 200
+  learning_rate: 0.1
+  max_depth: 6
+  class_weight: balanced
+  decision_threshold: 0.5
+gate:                      # quality gate del CI
+  min_recall: 0.90         # en seguridad priorizamos no perder ataques
+  min_precision: 0.85
+  min_f1: 0.88
+  min_roc_auc: 0.95
+  max_p95_latency_ms: 50
+  max_regression: 0.02     # caida maxima permitida vs. baseline
+drift:
+  psi_warn: 0.10
+  psi_alert: 0.25
+  ks_pvalue: 0.01
+mlflow:
+  experiment: cybersec-intrusion-detection
+  model_name: intrusion-detector
