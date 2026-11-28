@@ -74,7 +74,7 @@ jobs:
           load: true
           tags: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.sha_tag }}
       - name: Escaneo de vulnerabilidades (Trivy)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
         with:
           image-ref: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.sha_tag }}
           severity: CRITICAL
